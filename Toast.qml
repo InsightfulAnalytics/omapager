@@ -278,6 +278,7 @@ Item {
   // shrink the same notification's measurement on the active output.
   readonly property real textBlock:
       headline.height + (hasBody ? column.spacing + bodyBox.height : 0)
+      + column.spacing + hintRow.height
 
   // The same block at its two-line height, whatever the body is doing now. The
   // icon is centred on this rather than on the live one: a body that opens on
@@ -285,6 +286,7 @@ Item {
   // used to, and the mark is how you recognise the sender before reading.
   readonly property real restingBlock:
       headline.height + (hasBody ? column.spacing + bodyBox.restHeight : 0)
+      + column.spacing + hintRow.height
 
   readonly property real fixedHeight: plate.borderTop + plate.borderBottom
       + contentPaddingY * 2 + Math.max(thumb.height, textBlock)
@@ -551,64 +553,49 @@ Item {
             }
           }
 
-          // Timestamp and dismiss action share one stable slot, so hover can
-          // crossfade between them without moving the headline.
+          // The time, then a close control that is always there. It used to
+          // appear only on hover, in the time's place, which left a card with
+          // no visible way to close it until you went looking.
           Row {
             id: rightSide
             anchors.right: parent.right
             anchors.verticalCenter: title.verticalCenter
-            spacing: Style.space(5)
+            spacing: Style.space(8)
 
-            // The time and the close control occupy the same square. Hover
-            // crossfades between them rather than sliding the time aside: one
-            // thing changing into another reads as a single control, and
-            // nothing has to move to make room.
-            Item {
-              width: Math.max(stamp.implicitWidth, shut.implicitWidth)
-              height: Math.max(stamp.implicitHeight, shut.implicitHeight)
+            Text {
+              textFormat: Text.PlainText
+              id: stamp
               anchors.verticalCenter: parent.verticalCenter
+              text: card.ago()
+              color: card.dimColor
+              font.family: Style.font.family
+              font.pixelSize: Style.font.bodySmall * card.fontScale
+            }
 
-              Text {
-                textFormat: Text.PlainText
-                id: stamp
-                anchors.centerIn: parent
-                text: card.ago()
-                color: card.dimColor
-                opacity: card.hovered ? 0 : 1
-                visible: opacity > 0.01
-                font.family: Style.font.family
-                font.pixelSize: Style.font.bodySmall * card.fontScale
-                Behavior on opacity { NumberAnimation { duration: card.fade } }
+            Button {
+              id: shut
+              anchors.verticalCenter: parent.verticalCenter
+              text: "\u2715"
+              bordered: true
+              horizontalPadding: Style.space(6)
+              verticalPadding: Style.space(5)
+              implicitWidth: implicitHeight
+              foreground: Color.notifications.text
+              fontFamily: Style.font.family
+              fontSize: Style.font.title * 1.2 * card.fontScale
+              // The deck owns pointer hover; mirror its coordinates into the
+              // shared control state just as action buttons do.
+              hasCursor: {
+                if (!card.hovered) return false
+                var origin = mapToItem(card, 0, 0)
+                return card.localHoverX >= origin.x
+                    && card.localHoverX <= origin.x + width
+                    && card.localHoverY >= origin.y
+                    && card.localHoverY <= origin.y + height
               }
-
-              Button {
-                id: shut
-                anchors.centerIn: parent
-                text: "\u2715"
-                bordered: true
-                horizontalPadding: Style.space(4)
-                verticalPadding: Style.space(2)
-                implicitWidth: implicitHeight
-                foreground: Color.notifications.text
-                fontFamily: Style.font.family
-                fontSize: Style.font.caption * card.fontScale
-                // The deck owns pointer hover; mirror its coordinates into the
-                // shared control state just as action buttons do.
-                hasCursor: {
-                  if (!card.hovered) return false
-                  var origin = mapToItem(card, 0, 0)
-                  return card.localHoverX >= origin.x
-                      && card.localHoverX <= origin.x + width
-                      && card.localHoverY >= origin.y
-                      && card.localHoverY <= origin.y + height
-                }
-                enabled: card.hovered
-                opacity: card.hovered ? 1 : 0
-                visible: opacity > 0.01
-                Behavior on opacity { NumberAnimation { duration: card.fade } }
-                onClicked: card.dismissed()
-                onRightClicked: card.menuOpen = !card.menuOpen
-              }
+              enabled: card.showsContent
+              onClicked: card.dismissed()
+              onRightClicked: card.menuOpen = !card.menuOpen
             }
           }
         }
@@ -691,6 +678,27 @@ Item {
             elide: Text.ElideRight
           }
 
+        }
+
+        // A reminder of the key that closes cards without the pointer, under
+        // the close control. Super+, reaches the service's `act`, which
+        // dismisses the newest card.
+        Item {
+          id: hintRow
+          width: parent.width
+          height: hint.implicitHeight
+          opacity: card.showsContent ? 1 : 0
+          Behavior on opacity { NumberAnimation { duration: card.fade } }
+
+          Text {
+            textFormat: Text.PlainText
+            id: hint
+            anchors.right: parent.right
+            text: "Super+, to dismiss"
+            color: card.dimColor
+            font.family: Style.font.family
+            font.pixelSize: Style.font.caption * card.fontScale
+          }
         }
 
         // Everything the card can do, written out. Visible whenever the card's

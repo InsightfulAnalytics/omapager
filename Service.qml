@@ -2228,6 +2228,10 @@ Item {
     // One stack, not the screen: the open deck, else the newest card's.
     function dismissAll(): string { service.clearDeck("dismissed"); return "ok" }
 
+    // Omarchy binds SUPER+, to `notifications act`. Without this the call
+    // failed with "Function not found" and the key did nothing.
+    function act(): string { return dismissOne() }
+
     function dismissOne(): string {
       // Departing rows stay in the model until the scene settles.
       for (var i = 0; i < toasts.count; i++) {
